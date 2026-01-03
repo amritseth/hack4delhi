@@ -1,0 +1,1157 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Smart City Air Quality Dashboard</title>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background: linear-gradient(135deg, #0f0c29 0%, #302b63 50%, #24243e 100%);
+            background-attachment: fixed;
+            color: #fff;
+            overflow-x: hidden;
+            min-height: 100vh;
+        }
+
+        body::before {
+            content: '';
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: 
+                radial-gradient(circle at 20% 30%, rgba(102, 126, 234, 0.15) 0%, transparent 50%),
+                radial-gradient(circle at 80% 70%, rgba(118, 75, 162, 0.15) 0%, transparent 50%),
+                radial-gradient(circle at 50% 50%, rgba(76, 175, 80, 0.08) 0%, transparent 50%);
+            z-index: -1;
+            animation: gradientShift 15s ease infinite;
+        }
+
+        @keyframes gradientShift {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.7; }
+        }
+
+        .header {
+            background: rgba(15, 12, 41, 0.95);
+            backdrop-filter: blur(20px);
+            padding: 1.5rem 2rem;
+            box-shadow: 0 4px 30px rgba(0, 0, 0, 0.5);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            position: sticky;
+            top: 0;
+            z-index: 1000;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .logo-section {
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+        }
+
+        .logo {
+            width: 55px;
+            height: 55px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            border-radius: 15px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 28px;
+            color: white;
+            font-weight: 700;
+            box-shadow: 0 8px 25px rgba(102, 126, 234, 0.4);
+        }
+
+        .title-section h1 {
+            font-size: 1.6rem;
+            font-weight: 800;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            letter-spacing: -0.5px;
+        }
+
+        .title-section p {
+            font-size: 0.85rem;
+            color: rgba(255, 255, 255, 0.6);
+            margin-top: 4px;
+        }
+
+        .nav-tabs {
+            display: flex;
+            gap: 0.75rem;
+        }
+
+        .tab-btn {
+            padding: 0.85rem 1.75rem;
+            border: 2px solid rgba(255, 255, 255, 0.1);
+            background: rgba(255, 255, 255, 0.05);
+            cursor: pointer;
+            font-weight: 600;
+            color: rgba(255, 255, 255, 0.7);
+            border-radius: 12px;
+            transition: all 0.3s;
+            font-size: 0.95rem;
+        }
+
+        .tab-btn:hover {
+            background: rgba(255, 255, 255, 0.1);
+            border-color: rgba(102, 126, 234, 0.5);
+        }
+
+        .tab-btn.active {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border-color: transparent;
+            box-shadow: 0 4px 20px rgba(102, 126, 234, 0.5);
+        }
+
+        .container {
+            max-width: 1600px;
+            margin: 0 auto;
+            padding: 2rem;
+            position: relative;
+        }
+
+        .container::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: 
+                repeating-linear-gradient(
+                    0deg,
+                    rgba(255, 255, 255, 0.03) 0px,
+                    transparent 1px,
+                    transparent 40px,
+                    rgba(255, 255, 255, 0.03) 41px
+                ),
+                repeating-linear-gradient(
+                    90deg,
+                    rgba(255, 255, 255, 0.03) 0px,
+                    transparent 1px,
+                    transparent 40px,
+                    rgba(255, 255, 255, 0.03) 41px
+                );
+            pointer-events: none;
+            z-index: 0;
+        }
+
+        .container > * {
+            position: relative;
+            z-index: 1;
+        }
+
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+            gap: 1.5rem;
+            margin-bottom: 2rem;
+            padding: 1.5rem;
+            background: linear-gradient(135deg, rgba(102, 126, 234, 0.05) 0%, rgba(118, 75, 162, 0.05) 100%);
+            border-radius: 20px;
+            border: 1px solid rgba(255, 255, 255, 0.05);
+        }
+
+        .stat-card {
+            background: linear-gradient(135deg, rgba(255, 255, 255, 0.1) 0%, rgba(255, 255, 255, 0.05) 100%);
+            backdrop-filter: blur(10px);
+            padding: 1.75rem;
+            border-radius: 20px;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            position: relative;
+            overflow: hidden;
+            transition: all 0.3s;
+        }
+
+        .stat-card::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 3px;
+            background: linear-gradient(90deg, #667eea 0%, #764ba2 100%);
+        }
+
+        .stat-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 15px 45px rgba(0, 0, 0, 0.4);
+            border-color: rgba(102, 126, 234, 0.5);
+        }
+
+        .stat-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 1.25rem;
+        }
+
+        .stat-icon {
+            width: 55px;
+            height: 55px;
+            border-radius: 15px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 26px;
+            background: rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(10px);
+        }
+
+        .stat-value {
+            font-size: 2.75rem;
+            font-weight: 800;
+            margin-bottom: 0.5rem;
+            letter-spacing: -1px;
+        }
+
+        .stat-label {
+            color: rgba(255, 255, 255, 0.7);
+            font-size: 0.95rem;
+            font-weight: 500;
+        }
+
+        .trend {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.35rem;
+            padding: 0.4rem 0.9rem;
+            border-radius: 25px;
+            font-size: 0.85rem;
+            font-weight: 600;
+            margin-top: 0.75rem;
+        }
+
+        .trend.up {
+            background: rgba(255, 82, 82, 0.2);
+            color: #ff5252;
+            border: 1px solid rgba(255, 82, 82, 0.3);
+        }
+
+        .trend.down {
+            background: rgba(76, 175, 80, 0.2);
+            color: #4caf50;
+            border: 1px solid rgba(76, 175, 80, 0.3);
+        }
+
+        .main-content {
+            display: grid;
+            grid-template-columns: 1fr 420px;
+            gap: 2rem;
+            margin-bottom: 2rem;
+            padding: 1.5rem;
+            background: linear-gradient(135deg, rgba(102, 126, 234, 0.05) 0%, rgba(118, 75, 162, 0.05) 100%);
+            border-radius: 20px;
+            border: 1px solid rgba(255, 255, 255, 0.05);
+        }
+
+        .map-container {
+            background: linear-gradient(135deg, rgba(255, 255, 255, 0.1) 0%, rgba(255, 255, 255, 0.05) 100%);
+            backdrop-filter: blur(10px);
+            border-radius: 20px;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            overflow: hidden;
+            height: 650px;
+            box-shadow: 0 8px 35px rgba(0, 0, 0, 0.3);
+        }
+
+        #map {
+            width: 100%;
+            height: 100%;
+        }
+
+        .sidebar {
+            display: flex;
+            flex-direction: column;
+            gap: 1.5rem;
+        }
+
+        .alert-panel, .legend, .action-panel {
+            background: linear-gradient(135deg, rgba(255, 255, 255, 0.1) 0%, rgba(255, 255, 255, 0.05) 100%);
+            backdrop-filter: blur(10px);
+            border-radius: 20px;
+            padding: 1.75rem;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            box-shadow: 0 8px 35px rgba(0, 0, 0, 0.3);
+        }
+
+        .panel-title {
+            font-size: 1.25rem;
+            font-weight: 700;
+            margin-bottom: 1.25rem;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            color: #fff;
+        }
+
+        .alert-item {
+            padding: 1.25rem;
+            border-radius: 15px;
+            margin-bottom: 1rem;
+            border-left: 4px solid;
+            transition: all 0.3s;
+            backdrop-filter: blur(10px);
+        }
+
+        .alert-item:hover {
+            transform: translateX(8px);
+        }
+
+        .alert-critical {
+            background: rgba(255, 82, 82, 0.15);
+            border-color: #ff5252;
+        }
+
+        .alert-warning {
+            background: rgba(255, 193, 7, 0.15);
+            border-color: #ffc107;
+        }
+
+        .alert-info {
+            background: rgba(33, 150, 243, 0.15);
+            border-color: #2196f3;
+        }
+
+        .alert-time {
+            font-size: 0.75rem;
+            color: rgba(255, 255, 255, 0.5);
+            margin-top: 0.5rem;
+        }
+
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+            margin-bottom: 1rem;
+            padding: 0.75rem;
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 12px;
+            transition: all 0.3s;
+        }
+
+        .legend-item:hover {
+            background: rgba(255, 255, 255, 0.1);
+        }
+
+        .legend-color {
+            width: 45px;
+            height: 28px;
+            border-radius: 8px;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.3);
+        }
+
+        .action-item {
+            background: linear-gradient(135deg, rgba(102, 126, 234, 0.2) 0%, rgba(118, 75, 162, 0.2) 100%);
+            backdrop-filter: blur(10px);
+            padding: 1.25rem;
+            border-radius: 15px;
+            margin-bottom: 1rem;
+            cursor: pointer;
+            transition: all 0.3s;
+            border: 1px solid rgba(102, 126, 234, 0.3);
+        }
+
+        .action-item:hover {
+            transform: scale(1.03);
+            box-shadow: 0 8px 25px rgba(102, 126, 234, 0.4);
+            background: linear-gradient(135deg, rgba(102, 126, 234, 0.3) 0%, rgba(118, 75, 162, 0.3) 100%);
+        }
+
+        .action-title {
+            font-weight: 700;
+            margin-bottom: 0.5rem;
+            color: #fff;
+            font-size: 1rem;
+        }
+
+        .action-desc {
+            font-size: 0.88rem;
+            color: rgba(255, 255, 255, 0.7);
+        }
+
+        .charts-section {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 2rem;
+            padding: 1.5rem;
+            background: linear-gradient(135deg, rgba(102, 126, 234, 0.05) 0%, rgba(118, 75, 162, 0.05) 100%);
+            border-radius: 20px;
+            border: 1px solid rgba(255, 255, 255, 0.05);
+        }
+
+        .chart-card {
+            background: linear-gradient(135deg, rgba(255, 255, 255, 0.1) 0%, rgba(255, 255, 255, 0.05) 100%);
+            backdrop-filter: blur(10px);
+            border-radius: 20px;
+            padding: 2rem;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            box-shadow: 0 8px 35px rgba(0, 0, 0, 0.3);
+        }
+
+        .citizen-view {
+            display: none;
+        }
+
+        .report-form {
+            background: linear-gradient(135deg, rgba(255, 255, 255, 0.1) 0%, rgba(255, 255, 255, 0.05) 100%);
+            backdrop-filter: blur(10px);
+            border-radius: 20px;
+            padding: 2.5rem;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            box-shadow: 0 8px 35px rgba(0, 0, 0, 0.3);
+            max-width: 700px;
+            margin: 2rem auto;
+        }
+
+        .form-group {
+            margin-bottom: 1.75rem;
+        }
+
+        .form-group label {
+            display: block;
+            font-weight: 600;
+            margin-bottom: 0.75rem;
+            color: #fff;
+            font-size: 0.95rem;
+        }
+
+        .form-group input,
+        .form-group select,
+        .form-group textarea {
+            width: 100%;
+            padding: 1rem;
+            background: rgba(255, 255, 255, 0.1);
+            border: 2px solid rgba(255, 255, 255, 0.2);
+            border-radius: 12px;
+            font-family: inherit;
+            font-size: 1rem;
+            transition: all 0.3s;
+            color: #fff;
+        }
+
+        .form-group input::placeholder,
+        .form-group textarea::placeholder {
+            color: rgba(255, 255, 255, 0.4);
+        }
+
+        .form-group input:focus,
+        .form-group select:focus,
+        .form-group textarea:focus {
+            outline: none;
+            border-color: #667eea;
+            background: rgba(255, 255, 255, 0.15);
+            box-shadow: 0 0 0 4px rgba(102, 126, 234, 0.2);
+        }
+
+        .submit-btn {
+            width: 100%;
+            padding: 1.25rem;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            border-radius: 12px;
+            font-size: 1.1rem;
+            font-weight: 700;
+            cursor: pointer;
+            transition: all 0.3s;
+            box-shadow: 0 8px 25px rgba(102, 126, 234, 0.4);
+        }
+
+        .submit-btn:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 12px 35px rgba(102, 126, 234, 0.5);
+        }
+
+        .health-card {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 2.5rem;
+            border-radius: 20px;
+            text-align: center;
+            margin-bottom: 2rem;
+            box-shadow: 0 8px 35px rgba(102, 126, 234, 0.4);
+        }
+
+        .health-card h2 {
+            font-size: 2.2rem;
+            margin-bottom: 1rem;
+            font-weight: 800;
+        }
+
+        .health-recommendations {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 1.25rem;
+            margin-top: 1.5rem;
+        }
+
+        .recommendation {
+            background: rgba(255, 255, 255, 0.2);
+            padding: 1.5rem;
+            border-radius: 15px;
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.3);
+            transition: all 0.3s;
+        }
+
+        .recommendation:hover {
+            transform: translateY(-5px);
+            background: rgba(255, 255, 255, 0.25);
+        }
+
+        @media (max-width: 1024px) {
+            .main-content {
+                grid-template-columns: 1fr;
+                padding: 1rem;
+            }
+
+            .charts-section {
+                grid-template-columns: 1fr;
+                padding: 1rem;
+            }
+
+            .stats-grid {
+                padding: 1rem;
+            }
+
+            .container {
+                padding: 1rem;
+            }
+        }
+
+        .pulse {
+            animation: pulse 2s infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.6; }
+        }
+
+        @keyframes slideIn {
+            from {
+                transform: translateX(400px);
+                opacity: 0;
+            }
+            to {
+                transform: translateX(0);
+                opacity: 1;
+            }
+        }
+
+        @keyframes slideOut {
+            from {
+                transform: translateX(0);
+                opacity: 1;
+            }
+            to {
+                transform: translateX(400px);
+                opacity: 0;
+            }
+        }
+
+        .whatsapp-btn {
+            position: fixed;
+            bottom: 30px;
+            right: 30px;
+            padding: 1.25rem 2rem;
+            background: #25D366;
+            color: white;
+            border: none;
+            border-radius: 50px;
+            font-weight: 700;
+            cursor: pointer;
+            box-shadow: 0 8px 30px rgba(37, 211, 102, 0.5);
+            z-index: 1000;
+            transition: all 0.3s;
+            font-size: 1rem;
+        }
+
+        .whatsapp-btn:hover {
+            transform: scale(1.08);
+            box-shadow: 0 12px 40px rgba(37, 211, 102, 0.6);
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <div class="logo-section">
+            <div class="logo">🌿</div>
+            <div class="title-section">
+                <h1>Smart City Air Quality Dashboard</h1>
+                <p>Real-time Ward-Wise Pollution Monitoring & Action System</p>
+            </div>
+        </div>
+        <div class="nav-tabs">
+            <button class="tab-btn active" onclick="switchView('authority')">Authority View</button>
+            <button class="tab-btn" onclick="switchView('citizen')">Citizen View</button>
+        </div>
+    </div>
+
+    <div class="container">
+        <!-- Authority View -->
+        <div id="authorityView" class="authority-view">
+            <div class="stats-grid">
+                <div class="stat-card">
+                    <div class="stat-header">
+                        <div class="stat-icon">⚠️</div>
+                    </div>
+                    <div class="stat-value" style="color: #ff5252;">8</div>
+                    <div class="stat-label">Critical Zones</div>
+                    <div class="trend up">↑ 2 from yesterday</div>
+                </div>
+
+                <div class="stat-card">
+                    <div class="stat-header">
+                        <div class="stat-icon">📊</div>
+                    </div>
+                    <div class="stat-value" style="color: #ffc107;">156</div>
+                    <div class="stat-label">Average AQI</div>
+                    <div class="trend down">↓ 12 from yesterday</div>
+                </div>
+
+                <div class="stat-card">
+                    <div class="stat-header">
+                        <div class="stat-icon">🚗</div>
+                    </div>
+                    <div class="stat-value" style="color: #2196f3;">42%</div>
+                    <div class="stat-label">Traffic Sources</div>
+                    <div class="trend up">↑ 5% today</div>
+                </div>
+
+                <div class="stat-card">
+                    <div class="stat-header">
+                        <div class="stat-icon">💰</div>
+                    </div>
+                    <div class="stat-value" style="color: #ff9800;">₹45L</div>
+                    <div class="stat-label">Est. Health Cost Today</div>
+                    <div class="trend up">↑ ₹8L</div>
+                </div>
+            </div>
+
+            <div class="main-content">
+                <div class="map-container">
+                    <div id="map"></div>
+                </div>
+
+                <div class="sidebar">
+                    <div class="alert-panel">
+                        <div class="panel-title">🚨 Live Alerts</div>
+                        <div class="alert-item alert-critical pulse">
+                            <strong>CRITICAL: Ward 12</strong>
+                            <p style="margin: 0.25rem 0; font-size: 0.9rem;">AQI 385 - Industrial emissions detected</p>
+                            <div class="alert-time">2 minutes ago</div>
+                        </div>
+                        <div class="alert-item alert-warning">
+                            <strong>WARNING: Ward 5</strong>
+                            <p style="margin: 0.25rem 0; font-size: 0.9rem;">AQI 245 - Heavy traffic congestion</p>
+                            <div class="alert-time">15 minutes ago</div>
+                        </div>
+                        <div class="alert-item alert-info">
+                            <strong>INFO: Ward 8</strong>
+                            <p style="margin: 0.25rem 0; font-size: 0.9rem;">Citizen report: Burning garbage</p>
+                            <div class="alert-time">32 minutes ago</div>
+                        </div>
+                    </div>
+
+                    <div class="legend">
+                        <div class="panel-title">📍 AQI Legend</div>
+                        <div class="legend-item">
+                            <div class="legend-color" style="background: #4caf50;"></div>
+                            <div>
+                                <strong>Good (0-50)</strong>
+                                <div style="font-size: 0.85rem; color: rgba(255,255,255,0.6);">Air quality is satisfactory</div>
+                            </div>
+                        </div>
+                        <div class="legend-item">
+                            <div class="legend-color" style="background: #8bc34a;"></div>
+                            <div>
+                                <strong>Moderate (51-100)</strong>
+                                <div style="font-size: 0.85rem; color: rgba(255,255,255,0.6);">Acceptable air quality</div>
+                            </div>
+                        </div>
+                        <div class="legend-item">
+                            <div class="legend-color" style="background: #ffc107;"></div>
+                            <div>
+                                <strong>Unhealthy (101-200)</strong>
+                                <div style="font-size: 0.85rem; color: rgba(255,255,255,0.6);">Sensitive groups affected</div>
+                            </div>
+                        </div>
+                        <div class="legend-item">
+                            <div class="legend-color" style="background: #ff5722;"></div>
+                            <div>
+                                <strong>Very Unhealthy (201-300)</strong>
+                                <div style="font-size: 0.85rem; color: rgba(255,255,255,0.6);">Health warnings</div>
+                            </div>
+                        </div>
+                        <div class="legend-item">
+                            <div class="legend-color" style="background: #9c27b0;"></div>
+                            <div>
+                                <strong>Hazardous (300+)</strong>
+                                <div style="font-size: 0.85rem; color: rgba(255,255,255,0.6);">Emergency conditions</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="action-panel">
+                        <div class="panel-title">⚡ Recommended Actions</div>
+                        <div class="action-item" onclick="simulateAction('school')">
+                            <div class="action-title">Close Schools - Ward 12</div>
+                            <div class="action-desc">AQI >300 in school zone</div>
+                        </div>
+                        <div class="action-item" onclick="simulateAction('traffic')">
+                            <div class="action-title">Traffic Diversion - Ward 5</div>
+                            <div class="action-desc">Reduce congestion via Ring Road</div>
+                        </div>
+                        <div class="action-item" onclick="simulateAction('inspection')">
+                            <div class="action-title">Site Inspection - Ward 8</div>
+                            <div class="action-desc">Construction dust control</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="charts-section">
+                <div class="chart-card">
+                    <div class="panel-title">📈 24-Hour AQI Trend</div>
+                    <canvas id="trendChart"></canvas>
+                </div>
+                <div class="chart-card">
+                    <div class="panel-title">🏭 Pollution Sources</div>
+                    <canvas id="sourceChart"></canvas>
+                </div>
+            </div>
+        </div>
+
+        <!-- Citizen View -->
+        <div id="citizenView" class="citizen-view">
+            <div class="health-card">
+                <h2>Air Quality: MODERATE</h2>
+                <p style="font-size: 1.3rem; margin-bottom: 1rem;">AQI: 156 in your area (Ward 7)</p>
+                <div class="health-recommendations">
+                    <div class="recommendation">
+                        <div style="font-size: 2.5rem; margin-bottom: 0.5rem;">😷</div>
+                        <strong style="font-size: 1.1rem;">Wear Mask</strong>
+                        <p style="font-size: 0.9rem; margin-top: 0.5rem; opacity: 0.9;">Recommended outdoors</p>
+                    </div>
+                    <div class="recommendation">
+                        <div style="font-size: 2.5rem; margin-bottom: 0.5rem;">🏃</div>
+                        <strong style="font-size: 1.1rem;">Limit Jogging</strong>
+                        <p style="font-size: 0.9rem; margin-top: 0.5rem; opacity: 0.9;">Avoid strenuous activity</p>
+                    </div>
+                    <div class="recommendation">
+                        <div style="font-size: 2.5rem; margin-bottom: 0.5rem;">🪟</div>
+                        <strong style="font-size: 1.1rem;">Keep Windows Closed</strong>
+                        <p style="font-size: 0.9rem; margin-top: 0.5rem; opacity: 0.9;">Use air purifiers</p>
+                    </div>
+                </div>
+            </div>
+
+            <div class="report-form">
+                <h2 style="margin-bottom: 1.5rem; color: #fff; font-size: 1.8rem;">🚩 Report Pollution Source</h2>
+                <form onsubmit="submitReport(event)">
+                    <div class="form-group">
+                        <label>Your Location</label>
+                        <input type="text" placeholder="Enter your ward or area" required>
+                    </div>
+                    <div class="form-group">
+                        <label>Pollution Type</label>
+                        <select required>
+                            <option value="">Select type</option>
+                            <option value="burning">Burning Garbage</option>
+                            <option value="dust">Construction Dust</option>
+                            <option value="smoke">Industrial Smoke</option>
+                            <option value="traffic">Heavy Traffic</option>
+                            <option value="other">Other</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>Description</label>
+                        <textarea rows="4" placeholder="Describe what you're observing..." required></textarea>
+                    </div>
+                    <div class="form-group">
+                        <label>Upload Photo (Optional)</label>
+                        <input type="file" accept="image/*">
+                    </div>
+                    <button type="submit" class="submit-btn">Submit Report</button>
+                </form>
+            </div>
+
+            <div class="chart-card" style="max-width: 900px; margin: 2rem auto;">
+                <div class="panel-title">📊 Your Area - Weekly Trend</div>
+                <canvas id="citizenChart"></canvas>
+            </div>
+        </div>
+    </div>
+
+    <button class="whatsapp-btn" onclick="sendWhatsAppAlert()">📱 Send WhatsApp Alert</button>
+
+    <script>
+        // Initialize Map with dark theme
+        const map = L.map('map').setView([28.6139, 77.2090], 12);
+        L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+            attribution: '© OpenStreetMap contributors © CARTO',
+            maxZoom: 19
+        }).addTo(map);
+
+        // Ward Data
+        const wards = [
+            {id: 1, name: 'Ward 1', lat: 28.6239, lng: 77.2190, aqi: 85, source: 'Traffic'},
+            {id: 2, name: 'Ward 2', lat: 28.6339, lng: 77.1990, aqi: 125, source: 'Traffic'},
+            {id: 3, name: 'Ward 3', lat: 28.6139, lng: 77.2290, aqi: 156, source: 'Mixed'},
+            {id: 4, name: 'Ward 4', lat: 28.6039, lng: 77.2090, aqi: 198, source: 'Construction'},
+            {id: 5, name: 'Ward 5', lat: 28.5939, lng: 77.1890, aqi: 245, source: 'Traffic'},
+            {id: 6, name: 'Ward 6', lat: 28.6239, lng: 77.2390, aqi: 92, source: 'Residential'},
+            {id: 7, name: 'Ward 7', lat: 28.6439, lng: 77.2190, aqi: 156, source: 'Mixed'},
+            {id: 8, name: 'Ward 8', lat: 28.6139, lng: 77.1890, aqi: 178, source: 'Construction'},
+            {id: 9, name: 'Ward 9', lat: 28.5839, lng: 77.2190, aqi: 134, source: 'Traffic'},
+            {id: 10, name: 'Ward 10', lat: 28.6339, lng: 77.2390, aqi: 67, source: 'Residential'},
+            {id: 11, name: 'Ward 11', lat: 28.5939, lng: 77.2390, aqi: 145, source: 'Mixed'},
+            {id: 12, name: 'Ward 12', lat: 28.6039, lng: 77.1690, aqi: 385, source: 'Industrial'}
+        ];
+
+        function getAQIColor(aqi) {
+            if (aqi <= 50) return '#4caf50';
+            if (aqi <= 100) return '#8bc34a';
+            if (aqi <= 200) return '#ffc107';
+            if (aqi <= 300) return '#ff5722';
+            return '#9c27b0';
+        }
+
+        // Add ward markers
+        wards.forEach(ward => {
+            const color = getAQIColor(ward.aqi);
+            const circle = L.circle([ward.lat, ward.lng], {
+                color: color,
+                fillColor: color,
+                fillOpacity: 0.7,
+                radius: 800,
+                weight: 3
+            }).addTo(map);
+
+            circle.bindPopup(`
+                <div style="font-family: Inter, sans-serif; color: #333;">
+                    <h3 style="margin: 0 0 0.75rem 0; color: #0f0c29; font-size: 1.1rem;">${ward.name}</h3>
+                    <p style="margin: 0.4rem 0;"><strong>AQI:</strong> ${ward.aqi}</p>
+                    <p style="margin: 0.4rem 0;"><strong>Primary Source:</strong> ${ward.source}</p>
+                    <p style="margin: 0.5rem 0 0 0; color: ${color}; font-weight: 700; font-size: 1rem;">
+                        ${ward.aqi > 300 ? 'HAZARDOUS ⚠️' : ward.aqi > 200 ? 'VERY UNHEALTHY' : ward.aqi > 100 ? 'UNHEALTHY' : ward.aqi > 50 ? 'MODERATE' : 'GOOD ✓'}
+                    </p>
+                </div>
+            `);
+        });
+
+        // Trend Chart with dark theme
+        const trendCtx = document.getElementById('trendChart').getContext('2d');
+        new Chart(trendCtx, {
+            type: 'line',
+            data: {
+                labels: ['00:00', '04:00', '08:00', '12:00', '16:00', '20:00', '23:59'],
+                datasets: [{
+                    label: 'City Average AQI',
+                    data: [98, 85, 120, 165, 178, 156, 145],
+                    borderColor: '#667eea',
+                    backgroundColor: 'rgba(102, 126, 234, 0.3)',
+                    tension: 0.4,
+                    fill: true,
+                    borderWidth: 3,
+                    pointRadius: 5,
+                    pointBackgroundColor: '#667eea',
+                    pointBorderColor: '#fff',
+                    pointBorderWidth: 2
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: true,
+                plugins: {
+                    legend: {
+                        display: true,
+                        labels: {
+                            color: '#fff',
+                            font: {
+                                size: 13,
+                                weight: 600
+                            }
+                        }
+                    }
+                },
+                scales: {
+                    y: {
+                        beginAtZero: true,
+                        grid: {
+                            color: 'rgba(255, 255, 255, 0.1)'
+                        },
+                        ticks: {
+                            color: '#fff',
+                            font: {
+                                size: 12
+                            }
+                        }
+                    },
+                    x: {
+                        grid: {
+                            color: 'rgba(255, 255, 255, 0.1)'
+                        },
+                        ticks: {
+                            color: '#fff',
+                            font: {
+                                size: 12
+                            }
+                        }
+                    }
+                }
+            }
+        });
+
+        // Source Chart
+        const sourceCtx = document.getElementById('sourceChart').getContext('2d');
+        new Chart(sourceCtx, {
+            type: 'doughnut',
+            data: {
+                labels: ['Traffic', 'Industrial', 'Construction', 'Biomass', 'Other'],
+                datasets: [{
+                    data: [42, 25, 18, 10, 5],
+                    backgroundColor: ['#667eea', '#764ba2', '#f093fb', '#4facfe', '#43e97b'],
+                    borderWidth: 3,
+                    borderColor: 'rgba(15, 12, 41, 0.5)'
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: true,
+                plugins: {
+                    legend: {
+                        position: 'bottom',
+                        labels: {
+                            color: '#fff',
+                            padding: 15,
+                            font: {
+                                size: 13,
+                                weight: 600
+                            }
+                        }
+                    }
+                }
+            }
+        });
+
+        // View Switching
+        function switchView(view) {
+            document.querySelectorAll('.tab-btn').forEach(btn => btn.classList.remove('active'));
+            event.target.classList.add('active');
+
+            if (view === 'authority') {
+                document.getElementById('authorityView').style.display = 'block';
+                document.getElementById('citizenView').style.display = 'none';
+            } else {
+                document.getElementById('authorityView').style.display = 'none';
+                document.getElementById('citizenView').style.display = 'block';
+                initCitizenChart();
+            }
+        }
+
+        // Citizen Chart
+        let citizenChartInstance = null;
+        function initCitizenChart() {
+            if (citizenChartInstance) return;
+            const ctx = document.getElementById('citizenChart').getContext('2d');
+            citizenChartInstance = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'],
+                    datasets: [{
+                        label: 'Daily Average AQI',
+                        data: [145, 132, 156, 178, 165, 142, 156],
+                        backgroundColor: 'rgba(102, 126, 234, 0.8)',
+                        borderColor: '#667eea',
+                        borderWidth: 2,
+                        borderRadius: 8
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: true,
+                    plugins: {
+                        legend: {
+                            display: true,
+                            labels: {
+                                color: '#fff',
+                                font: {
+                                    size: 13,
+                                    weight: 600
+                                }
+                            }
+                        }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            title: {
+                                display: true,
+                                text: 'AQI Value',
+                                color: '#fff',
+                                font: {
+                                    size: 13,
+                                    weight: 600
+                                }
+                            },
+                            grid: {
+                                color: 'rgba(255, 255, 255, 0.1)'
+                            },
+                            ticks: {
+                                color: '#fff',
+                                font: {
+                                    size: 12
+                                }
+                            }
+                        },
+                        x: {
+                            grid: {
+                                color: 'rgba(255, 255, 255, 0.1)'
+                            },
+                            ticks: {
+                                color: '#fff',
+                                font: {
+                                    size: 12
+                                }
+                            }
+                        }
+                    }
+                }
+            });
+        }
+
+        // Simulate Action
+        function simulateAction(action) {
+            const messages = {
+                school: '✅ Advisory sent to close primary schools in Ward 12',
+                traffic: '✅ Traffic diversion order issued via Ring Road',
+                inspection: '✅ Inspection team dispatched to construction sites'
+            };
+
+            const notification = document.createElement('div');
+            notification.style.cssText = `
+                position: fixed;
+                top: 100px;
+                right: 20px;
+                background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+                color: white;
+                padding: 1.5rem 2rem;
+                border-radius: 15px;
+                box-shadow: 0 8px 40px rgba(102, 126, 234, 0.6);
+                z-index: 10000;
+                animation: slideIn 0.3s ease-out;
+                max-width: 350px;
+                border: 1px solid rgba(255, 255, 255, 0.2);
+                backdrop-filter: blur(10px);
+            `;
+            notification.innerHTML = `<strong style="font-size: 1.05rem;">${messages[action]}</strong>`;
+            document.body.appendChild(notification);
+
+            setTimeout(() => {
+                notification.style.animation = 'slideOut 0.3s ease-in';
+                setTimeout(() => notification.remove(), 300);
+            }, 3000);
+        }
+
+        // Submit Report
+        function submitReport(e) {
+            e.preventDefault();
+            
+            const notification = document.createElement('div');
+            notification.style.cssText = `
+                position: fixed;
+                top: 100px;
+                right: 20px;
+                background: linear-gradient(135deg, #4caf50 0%, #45a049 100%);
+                color: white;
+                padding: 1.75rem 2rem;
+                border-radius: 15px;
+                box-shadow: 0 8px 40px rgba(76, 175, 80, 0.6);
+                z-index: 10000;
+                animation: slideIn 0.3s ease-out;
+                max-width: 350px;
+                border: 1px solid rgba(255, 255, 255, 0.2);
+            `;
+            notification.innerHTML = `
+                <div style="font-size: 2.5rem; margin-bottom: 0.75rem;">✅</div>
+                <strong style="font-size: 1.1rem;">Report Submitted Successfully!</strong>
+                <p style="margin: 0.75rem 0 0 0; font-size: 0.95rem; opacity: 0.95;">
+                    Authorities have been notified. Track ID: #${Math.floor(Math.random() * 10000)}
+                </p>
+            `;
+            document.body.appendChild(notification);
+
+            setTimeout(() => {
+                notification.style.animation = 'slideOut 0.3s ease-in';
+                setTimeout(() => notification.remove(), 300);
+            }, 4000);
+
+            e.target.reset();
+        }
+
+        // WhatsApp Alert
+        function sendWhatsAppAlert() {
+            const notification = document.createElement('div');
+            notification.style.cssText = `
+                position: fixed;
+                top: 100px;
+                right: 20px;
+                background: linear-gradient(135deg, #25D366 0%, #128C7E 100%);
+                color: white;
+                padding: 1.75rem 2rem;
+                border-radius: 15px;
+                box-shadow: 0 8px 40px rgba(37, 211, 102, 0.6);
+                z-index: 10000;
+                animation: slideIn 0.3s ease-out;
+                max-width: 380px;
+                border: 1px solid rgba(255, 255, 255, 0.3);
+            `;
+            notification.innerHTML = `
+                <div style="font-size: 2.5rem; margin-bottom: 0.75rem;">📱</div>
+                <strong style="font-size: 1.1rem;">WhatsApp Alert Sent!</strong>
+                <p style="margin: 0.75rem 0 0 0; font-size: 0.95rem; opacity: 0.95; line-height: 1.5;">
+                    "🚨 CRITICAL: Ward 12 AQI at 385. Immediate action required for school zone."
+                    <br><br>
+                    <span style="opacity: 0.85;">Sent to: Ward Councilor, Health Officer, Traffic Control</span>
+                </p>
+            `;
+            document.body.appendChild(notification);
+
+            setTimeout(() => {
+                notification.style.animation = 'slideOut 0.3s ease-in';
+                setTimeout(() => notification.remove(), 300);
+            }, 5000);
+        }
+
+        // Live data simulation
+        setInterval(() => {
+            const randomWard = wards[Math.floor(Math.random() * wards.length)];
+            const change = Math.floor(Math.random() * 10) - 5;
+            randomWard.aqi = Math.max(0, Math.min(500, randomWard.aqi + change));
+        }, 5000);
+    </script>
+</body>
+</html>
